@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Baseline Network Resource Allocation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/baseline_dashboard.css') }}" />
+</head>
+<body
+    data-throughput-min="{{ axis_config.throughput_min }}"
+    data-throughput-max="{{ axis_config.throughput_max }}"
+    data-latency-min="{{ axis_config.latency_min }}"
+    data-latency-max="{{ axis_config.latency_max }}"
+>
+    <main>
+        <section class="card hero">
+            <div>
+                <div class="status-chip">
+                    <span id="statusDot" class="status-dot"></span>
+                    <span id="statusLabel">Offline</span>
+                </div>
+                <h1>Baseline Network Resource Allocation</h1>
+                <p class="hero-desc">
+                    Real-time view of how MQTT devices consume spectrum and throughput before
+                    any RIC intelligence is applied. Use this screen to understand natural contention
+                    between heavy streaming and light messaging workloads.
+                </p>
+            </div>
+            <div class="hero-meta">
+                <div>
+                    <strong id="deviceCount">0</strong>
+                    <span>devices reporting</span>
+                </div>
+                <div>
+                    <strong id="lastRefresh">--</strong>
+                    <span>last refresh</span>
+                </div>
+                <div>
+                    <strong>No RIC</strong>
+                    <span>baseline capture mode</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="allocation-title">
+                <div>
+                    <h2 style="margin: 0; font-size: 1.3rem;">Live Resource Split</h2>
+                    <p class="hero-desc" style="margin: 0;">
+                        Percent of observed throughput consumed by each workload. Monitoring this split helps quantify
+                        scheduling pressure when no prioritization logic exists.
+                    </p>
+                </div>
+                <span style="color: var(--text-muted); font-size: 0.9rem;">Source: /api/devices + /api/history</span>
+            </div>
+            <div class="allocation-bars">
+                <div id="barHeavy" class="allocation-bar heavy" style="width: 0%;"></div>
+                <div id="barLight" class="allocation-bar light" style="width: 0%;"></div>
+                <div id="barOther" class="allocation-bar other" style="width: 0%;"></div>
+            </div>
+            <div class="allocation-legend">
+                <span>Heavy stream: <strong id="shareHeavy">0%</strong></span>
+                <span>Light messaging: <strong id="shareLight">0%</strong></span>
+                <span>Other traffic: <strong id="shareOther">0%</strong></span>
+            </div>
+            <div class="allocation-grid">
+                <div class="allocation-stat">
+                    <span>Throughput window</span>
+                    <strong id="totalThroughput">0 Kbps</strong>
+                </div>
+                <div class="allocation-stat">
+                    <span>Average latency gap</span>
+                    <strong id="latencyGap">0 ms</strong>
+                </div>
+                <div class="allocation-stat">
+                    <span>Samples analyzed</span>
+                    <strong id="sampleCount">0</strong>
+                </div>
+                <div class="allocation-stat">
+                    <span>Jitter spread</span>
+                    <strong id="jitterGap">0 ms</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 style="margin-top: 0;">Device Telemetry</h2>
+            <div id="deviceGrid" class="device-grid">
+                <div class="empty-state">Waiting for MQTT telemetry...</div>
+            </div>
+        </section>
+
+        <section class="charts">
+            <div class="card chart-card">
+                <h2 style="margin-top: 0;">Throughput Timeline (Kbps)</h2>
+                <div class="chart-wrapper">
+                    <canvas id="throughputChart" width="600" height="280"></canvas>
+                </div>
+            </div>
+            <div class="card chart-card">
+                <h2 style="margin-top: 0;">Latency Timeline (ms)</h2>
+                <div class="chart-wrapper">
+                    <canvas id="latencyChart" width="600" height="280"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="card insights">
+            <h2 style="margin-top: 0;">Baseline Insights</h2>
+            <ul id="insightList">
+                <li>Waiting for device traffic to summarize behavior.</li>
+            </ul>
+        </section>
+    </main>
+
+    <template id="deviceCardTemplate">
+        <div class="device-card">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                    <h3 data-field="name">Device</h3>
+                    <span class="badge info" data-field="badge">Baseline</span>
+                </div>
+                <p data-field="subtitle" style="margin: 0; color: var(--text-muted); font-size: 0.9rem;"></p>
+            </div>
+            <div class="metric-grid" data-field="metrics"></div>
+        </div>
+    </template>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/baseline_dashboard.js') }}"></script>
+</body>
+</html>

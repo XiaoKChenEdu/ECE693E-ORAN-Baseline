@@ -1,0 +1,19 @@
+# VSCode
+.vscode
+
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.env
+
+# Baseline data files
+data/*.csv
+data/*.png
+!data/.gitkeep
