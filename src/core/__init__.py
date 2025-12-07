@@ -6,12 +6,14 @@ from .csv_logger import CSVLogger
 from .logger_display import LoggerDisplay
 from .logger_summary import LoggerSummary
 from .resource_snapshot import ResourceSnapshot
+from .ric_controller import RICController
 
 __all__ = [
-    'Settings',
-    'DeviceRegistry',
-    'CSVLogger',
-    'LoggerDisplay',
-    'LoggerSummary',
-    'ResourceSnapshot',
+    "Settings",
+    "DeviceRegistry",
+    "CSVLogger",
+    "LoggerDisplay",
+    "LoggerSummary",
+    "ResourceSnapshot",
+    "RICController",
 ]
