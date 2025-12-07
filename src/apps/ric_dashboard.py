@@ -219,8 +219,29 @@ class RICCollector:
 
                 if allocation is not None:
                     device["ric_allocated_kbps"] = allocation
+                    # Update expected values to match RIC allocation
+                    device["expected_kbps"] = allocation
+                    if self.settings.RESOURCE_BUDGET_KBPS > 0:
+                        device["expected_pct"] = round((allocation / self.settings.RESOURCE_BUDGET_KBPS) * 100, 2)
+
                 if demand is not None:
                     device["ric_demand_kbps"] = demand
+
+                # FIX: Overwrite observed_kbps with actual throughput for RIC dashboard
+                # ResourceSnapshot caps it at equal share, which is confusing for RIC
+                raw_device_data = self.registry.get_device(device_id)
+                if raw_device_data:
+                    actual_throughput_kbps = raw_device_data.get('throughput', 0) / 1000.0
+                    device['observed_kbps'] = round(actual_throughput_kbps, 2)
+                    
+                    # Update share_pct (share of observed total)
+                    total_observed = snapshot.get('total_observed_kbps', 1)
+                    if total_observed > 0:
+                        device['share_pct'] = round((actual_throughput_kbps / total_observed) * 100, 2)
+                    
+                    # Update relative_share_pct (share of capacity)
+                    if self.settings.RESOURCE_BUDGET_KBPS > 0:
+                        device['relative_share_pct'] = round((actual_throughput_kbps / self.settings.RESOURCE_BUDGET_KBPS) * 100, 2)
 
         return snapshot
 

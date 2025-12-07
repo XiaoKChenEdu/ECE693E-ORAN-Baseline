@@ -59,7 +59,15 @@ class RICController:
         Returns:
             Estimated demand in Kbps
         """
-        # Priority 1: Explicit buffer size (convert bytes to Kbps equivalent)
+        # Priority 1: Current throughput as proxy (bps to Kbps)
+        # User requested proportional distribution based on reported throughputs
+        if "throughput" in telemetry and telemetry["throughput"] > 0:
+            current_kbps = telemetry["throughput"] / 1000.0
+            # Add headroom: assume device wants 20% more than current
+            demand_kbps = current_kbps * 1.2
+            return min(demand_kbps, self.total_bandwidth_kbps)
+
+        # Priority 2: Explicit buffer size (convert bytes to Kbps equivalent)
         if "buffer_size" in telemetry and telemetry["buffer_size"] > 0:
             # Normalize buffer size to a demand metric
             # Assumption: buffer_size in bytes, scale to Kbps demand
@@ -70,18 +78,11 @@ class RICController:
             )  # 8 bits/byte / 1000
             return max(demand_kbps, 1.0)  # Minimum 1 Kbps
 
-        # Priority 2: Explicit requested rate
+        # Priority 3: Explicit requested rate
         if "requested_rate" in telemetry and telemetry["requested_rate"] > 0:
             requested = telemetry["requested_rate"]
             # Cap at total bandwidth
             return min(requested, self.total_bandwidth_kbps)
-
-        # Priority 3: Current throughput as proxy (bps to Kbps)
-        if "throughput" in telemetry and telemetry["throughput"] > 0:
-            current_kbps = telemetry["throughput"] / 1000.0
-            # Add headroom: assume device wants 20% more than current
-            demand_kbps = current_kbps * 1.2
-            return min(demand_kbps, self.total_bandwidth_kbps)
 
         # Fallback: Equal share demand
         return self.total_bandwidth_kbps / max(len(self.device_demands), 1)
@@ -90,9 +91,15 @@ class RICController:
         self, device_telemetry: Dict[str, Dict]
     ) -> Dict[str, float]:
         """
-        Compute proportional throughput allocations for all active devices.
-
-        Implements: T_i = (D_i / sum(D_j)) * T_total
+        Compute throughput allocations using Two-Pass Strategy with Safety Floor.
+        
+        Algorithm:
+        1. Calculate tentative proportional share.
+        2. Check for starvation (share < 10% of total bandwidth).
+        3. If starvation detected:
+           - Pass 1: Allocate full demand to starving devices.
+           - Pass 2: Distribute remaining bandwidth proportionally to others.
+        4. Else: Use standard proportional allocation.
 
         Args:
             device_telemetry: Dictionary mapping device_id -> telemetry_data
@@ -113,19 +120,68 @@ class RICController:
 
         # Step 2: Calculate total demand
         total_demand = sum(demands.values())
+        allocations = {}
 
         if total_demand == 0:
             # No demand - equal share
             equal_share = self.total_bandwidth_kbps / len(device_telemetry)
             allocations = {device_id: equal_share for device_id in device_telemetry}
         else:
-            # Step 3: Proportional allocation
-            allocations = {}
+            # Initial Proportional Calculation
+            tentative_allocations = {}
+            starving_devices = []
+            safety_floor = 0.10 * self.total_bandwidth_kbps
+            
             for device_id, demand in demands.items():
-                # T_i = (D_i / sum(D_j)) * T_total
-                proportion = demand / total_demand
-                allocated_kbps = proportion * self.total_bandwidth_kbps
-                allocations[device_id] = round(allocated_kbps, 2)
+                share = (demand / total_demand) * self.total_bandwidth_kbps
+                tentative_allocations[device_id] = share
+                if share < safety_floor:
+                    starving_devices.append(device_id)
+            
+            if not starving_devices:
+                # No Starvation Case: Use standard proportional split
+                allocations = {k: round(v, 2) for k, v in tentative_allocations.items()}
+            else:
+                # Two-Pass Re-allocation
+                self.logger.info(f"Starvation detected for {len(starving_devices)} devices. Applying safety floor.")
+                
+                # Pass 1: Protection (Allocate full demand to starving devices)
+                remaining_bandwidth = self.total_bandwidth_kbps
+                remaining_devices = []
+                
+                for device_id in demands:
+                    if device_id in starving_devices:
+                        # Allocate full requested demand
+                        alloc = demands[device_id]
+                        allocations[device_id] = alloc
+                        remaining_bandwidth -= alloc
+                    else:
+                        remaining_devices.append(device_id)
+                
+                # Ensure we don't have negative bandwidth
+                remaining_bandwidth = max(0, remaining_bandwidth)
+                
+                # Pass 2: Proportional Split for non-starving devices
+                if remaining_devices:
+                    remaining_total_demand = sum(demands[d] for d in remaining_devices)
+                    
+                    if remaining_total_demand > 0:
+                        for device_id in remaining_devices:
+                            proportion = demands[device_id] / remaining_total_demand
+                            alloc = proportion * remaining_bandwidth
+                            allocations[device_id] = alloc
+                    else:
+                        # Edge case: Remaining devices have 0 demand
+                        if remaining_bandwidth > 0:
+                             share = remaining_bandwidth / len(remaining_devices)
+                             for device_id in remaining_devices:
+                                 allocations[device_id] = share
+                        else:
+                             for device_id in remaining_devices:
+                                 allocations[device_id] = 0
+                
+                # Round allocations
+                allocations = {k: round(v, 2) for k, v in allocations.items()}
 
         self.device_allocations = allocations
         self.last_allocation_time = datetime.utcnow()
