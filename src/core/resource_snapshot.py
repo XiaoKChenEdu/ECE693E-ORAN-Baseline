@@ -44,6 +44,9 @@ class ResourceSnapshot:
         latency_gap = (max(latency_values) - min(latency_values)) if len(latency_values) >= 2 else 0
         jitter_gap = (max(jitter_values) - min(jitter_values)) if len(jitter_values) >= 2 else 0
         
+        # Calculate averages
+        avg_latency = sum(latency_values) / len(latency_values) if latency_values else 0
+        
         # Build device snapshots
         snapshot_devices = []
         for data in device_list:
@@ -65,6 +68,7 @@ class ResourceSnapshot:
             'total_observed_kbps': round(total_observed_kbps, 2),
             'sample_count': sample_count,
             'latency_gap_ms': round(latency_gap, 2),
+            'avg_latency_ms': round(avg_latency, 2),
             'jitter_gap_ms': round(jitter_gap, 2),
             'baseline_assumption': 'equal-share',
             'devices': snapshot_devices,

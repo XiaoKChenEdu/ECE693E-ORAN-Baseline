@@ -101,6 +101,12 @@ class RICCollector:
             data = json.loads(msg.payload.decode())
             device_id = data["device_id"]
 
+            # Inject current allocation if available (for history tracking)
+            if self.settings.RIC_ENABLED:
+                allocation = self.ric_controller.get_allocation(device_id)
+                if allocation is not None:
+                    data["ric_allocated_kbps"] = allocation
+
             # Update device registry with telemetry
             self.registry.update_device(device_id, data, timestamp=datetime.utcnow())
             self.registry.prune_stale_devices(use_utc=True)
